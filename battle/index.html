@@ -1,0 +1,585 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1b1409">
+<title>جندي واحد ضد ألف — أرض العرض</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#120e07;color:#f6ead2;
+  font-family:system-ui,-apple-system,"Segoe UI","Noto Sans Arabic",Tahoma,sans-serif;
+  user-select:none;-webkit-user-select:none;touch-action:manipulation;overscroll-behavior:none}
+#scene{position:fixed;inset:0;width:100%;height:100%;display:block}
+.layer{position:fixed;inset:0;pointer-events:none}
+.pill{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;unicode-bidi:isolate;
+  border:2px solid #d9b04a;border-radius:999px;padding:5px 14px;background:rgba(28,20,8,.78);
+  color:#ffe9a8;font-weight:800;font-size:15px;
+  box-shadow:0 0 0 1px rgba(0,0,0,.45),0 6px 18px rgba(0,0,0,.45)}
+.pill::after{content:"";position:absolute;left:50%;bottom:-7px;transform:translateX(-50%) rotate(45deg);
+  width:10px;height:10px;background:rgba(28,20,8,.78);border-right:2px solid #d9b04a;border-bottom:2px solid #d9b04a}
+.screen{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:14px;padding:24px;text-align:center;background:linear-gradient(180deg,rgba(12,9,4,.92),rgba(24,16,6,.96))}
+.hidden{display:none!important}
+h1{font-size:clamp(26px,7.6vw,40px);font-weight:900;line-height:1.25;color:#ffe9a8}
+p.sub{font-size:clamp(14px,3.9vw,16px);line-height:1.8;color:#cdbfa4;max-width:430px}
+input[type=text]{width:100%;max-width:420px;padding:15px 18px;border-radius:14px;font-size:17px;font-family:inherit;
+  background:#20180d;color:#ffe9a8;border:2px solid #6b5626;outline:none;text-align:center}
+input[type=text]:focus{border-color:#d9b04a}
+.btn{width:100%;max-width:420px;border:0;border-radius:14px;padding:15px 18px;font-family:inherit;
+  font-size:17px;font-weight:800;color:#241a07;background:linear-gradient(180deg,#f0cd6a,#c99b32);
+  box-shadow:0 5px 0 #7a5b16}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 #7a5b16}
+.btn.ghost{background:rgba(255,255,255,.08);color:#f6ead2;border:1px solid #4b3d1e;box-shadow:none}
+#hud{position:fixed;inset:0;pointer-events:none;padding:calc(12px + env(safe-area-inset-top)) 14px 0;
+  display:flex;flex-direction:column;align-items:center;gap:8px}
+#bar{display:flex;align-items:center;gap:14px;background:rgba(20,14,6,.72);border:1px solid #6b5626;
+  border-radius:999px;padding:7px 18px;font-weight:800;font-size:15px;color:#ffe9a8}
+#hearts{letter-spacing:3px;font-size:17px;color:#e2503c}
+#hearts .off{color:#4a3a1e}
+#bar b{font-size:19px;color:#fff}
+#tapHint{position:fixed;left:0;right:0;bottom:calc(26px + env(safe-area-inset-bottom));z-index:15;
+  text-align:center;font-size:clamp(15px,4.2vw,18px);font-weight:800;color:#ffe9a8;
+  text-shadow:0 2px 8px rgba(0,0,0,.9);pointer-events:none}
+#tapHint .ring{display:inline-block;animation:rp 1.15s ease-in-out infinite}
+@keyframes rp{0%,100%{transform:scale(1);opacity:.75}50%{transform:scale(1.14);opacity:1}}
+#flash{position:fixed;inset:0;z-index:14;pointer-events:none;background:radial-gradient(circle,rgba(200,40,20,0) 40%,rgba(200,40,20,.55) 100%);opacity:0;transition:opacity .18s}
+#cardPreview{width:min(76vw,290px);border-radius:12px;box-shadow:0 18px 40px rgba(0,0,0,.6)}
+.row{display:flex;gap:10px;width:100%;max-width:420px}
+.row .btn{flex:1}
+#err{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:30px;
+  text-align:center;background:#120e07;font-size:16px;line-height:1.8;color:#ffcf8a}
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div class="layer"><div id="pill" class="pill hidden">@</div></div>
+<div id="flash"></div>
+
+<div id="hud" class="hidden">
+  <div id="bar"><span id="hearts">♥♥♥♥</span><span>·</span><b id="killNum">0</b><span>غازياً</span></div>
+</div>
+
+<div id="tapHint" class="hidden"><span class="ring">اضغط بوقت الضربة</span></div>
+
+<div id="enter" class="screen">
+  <h1>جندي واحد ضد ألف</h1>
+  <p class="sub">اكتب اسمك، وشوف جنديك وحده في أرض العرض والغزاة قادمون.<br>كل ضغطة ضربة سيف: أسقط الغازي قبل أن يضربك.</p>
+  <input id="handle" type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="مثال: dinosaur.29551116">
+  <button class="btn" id="startBtn" type="button">ابدأ الصمود</button>
+</div>
+
+<div id="cardScreen" class="screen hidden">
+  <h1 id="cardTitle">انتهى الصمود</h1>
+  <img id="cardPreview" alt="بطاقة المعركة">
+  <div class="row">
+    <button class="btn" id="saveBtn" type="button">احفظ البطاقة</button>
+    <button class="btn ghost" id="shareBtn" type="button">شاركها</button>
+  </div>
+  <button class="btn ghost" id="againBtn" type="button" style="max-width:420px">قاتل مرة أخرى</button>
+</div>
+
+<div id="err" class="hidden">تعذّر تحميل المشهد ثلاثي الأبعاد.<br>تأكد من الاتصال ثم أعد تحميل الصفحة.</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const PAL = {
+  sand: 0xc9a671, sandDark: 0xb8945f, stone: 0x9c8358,
+  olive: 0x6d7444, oliveDark: 0x565c35, cloth: 0x3b3f2c,
+  skin: 0xc99a6a, brass: 0xc8a04a, steel: 0x9aa3ab, leather: 0x6a4f33
+};
+
+const canvas = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.02;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 400);
+camera.position.set(0, 3.05, 9.4);
+camera.lookAt(0, 1.15, 0);
+
+/* sky gradient + fog, one palette */
+function skyTexture() {
+  const c = document.createElement('canvas'); c.width = 16; c.height = 256;
+  const g = c.getContext('2d');
+  const grd = g.createLinearGradient(0, 0, 0, 256);
+  grd.addColorStop(0, '#2a2130');
+  grd.addColorStop(0.16, '#6b4a52');
+  grd.addColorStop(0.30, '#c47a4e');
+  grd.addColorStop(0.44, '#e8b273');
+  grd.addColorStop(1, '#e8b273');
+  g.fillStyle = grd; g.fillRect(0, 0, 16, 256);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+scene.background = skyTexture();
+scene.fog = new THREE.Fog(0xe8b273, 44, 150);
+
+/* lights: one warm key, one cool fill, one soft bounce */
+const key = new THREE.DirectionalLight(0xffd9a0, 2.5);
+key.position.set(-7, 9, 5.5);
+key.castShadow = true;
+key.shadow.mapSize.set(1024, 1024);
+key.shadow.camera.left = -14; key.shadow.camera.right = 14;
+key.shadow.camera.top = 14; key.shadow.camera.bottom = -14;
+key.shadow.camera.far = 40;
+key.shadow.bias = -0.0007;
+scene.add(key);
+const fill = new THREE.HemisphereLight(0x9fb6d6, 0xb98a5a, 0.85);
+scene.add(fill);
+const rim = new THREE.DirectionalLight(0xffb066, 0.85);
+rim.position.set(6, 4, -8);
+scene.add(rim);
+
+/* ground with a procedural tile texture (no downloads) */
+function groundTexture() {
+  const s = 512, c = document.createElement('canvas'); c.width = c.height = s;
+  const g = c.getContext('2d');
+  g.fillStyle = '#c9a671'; g.fillRect(0, 0, s, s);
+  const n = 8, step = s / n;
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      const v = 0.5 + Math.random() * 0.5;
+      g.fillStyle = 'rgba(150,116,70,' + (0.18 + v * 0.22) + ')';
+      g.fillRect(x * step + 2, y * step + 2, step - 4, step - 4);
+      g.strokeStyle = 'rgba(96,74,44,0.30)';
+      g.lineWidth = 2;
+      g.strokeRect(x * step + 2, y * step + 2, step - 4, step - 4);
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(46, 46);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(600, 600),
+  new THREE.MeshStandardMaterial({ map: groundTexture(), roughness: 0.96, metalness: 0 })
+);
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+/* parade apron: a raised stone ring the formation stands on */
+const apron = new THREE.Mesh(
+  new THREE.CylinderGeometry(9.2, 9.4, 0.16, 48),
+  new THREE.MeshStandardMaterial({ color: PAL.stone, roughness: 0.9, metalness: 0.03 })
+);
+apron.position.y = 0.08;
+apron.receiveShadow = true;
+scene.add(apron);
+
+/* low-poly dunes on the horizon, same palette as the ground */
+for (let i = 0; i < 9; i++) {
+  const r = 26 + Math.random() * 22;
+  const a = (i / 9) * Math.PI * 2 + Math.random() * 0.4;
+  const dune = new THREE.Mesh(
+    new THREE.ConeGeometry(9 + Math.random() * 9, 5 + Math.random() * 5, 6, 1),
+    new THREE.MeshStandardMaterial({ color: 0xbb9257, roughness: 1, flatShading: true })
+  );
+  dune.position.set(Math.cos(a) * r, 0.4, Math.sin(a) * r);
+  dune.rotation.y = Math.random() * 3;
+  scene.add(dune);
+}
+
+/* ===== one soldier, built from primitives: same style for everyone ===== */
+const G = {
+  leg: new THREE.BoxGeometry(0.19, 0.78, 0.22),
+  boot: new THREE.BoxGeometry(0.22, 0.16, 0.32),
+  torso: new THREE.BoxGeometry(0.56, 0.62, 0.32),
+  belt: new THREE.BoxGeometry(0.58, 0.1, 0.34),
+  shoulder: new THREE.BoxGeometry(0.2, 0.16, 0.3),
+  arm: new THREE.BoxGeometry(0.16, 0.5, 0.18),
+  head: new THREE.BoxGeometry(0.28, 0.3, 0.28),
+  helm: new THREE.CylinderGeometry(0.19, 0.21, 0.2, 8),
+  crest: new THREE.BoxGeometry(0.06, 0.16, 0.3),
+  shaft: new THREE.CylinderGeometry(0.026, 0.026, 2.1, 6),
+  tip: new THREE.ConeGeometry(0.07, 0.24, 6),
+  shield: new THREE.CylinderGeometry(0.3, 0.3, 0.06, 12)
+};
+const M = {
+  cloth: new THREE.MeshStandardMaterial({ color: PAL.cloth, roughness: 0.92, flatShading: true }),
+  olive: new THREE.MeshStandardMaterial({ color: PAL.olive, roughness: 0.88, flatShading: true }),
+  oliveDark: new THREE.MeshStandardMaterial({ color: PAL.oliveDark, roughness: 0.9, flatShading: true }),
+  skin: new THREE.MeshStandardMaterial({ color: PAL.skin, roughness: 0.85, flatShading: true }),
+  brass: new THREE.MeshStandardMaterial({ color: PAL.brass, roughness: 0.45, metalness: 0.6, flatShading: true }),
+  steel: new THREE.MeshStandardMaterial({ color: PAL.steel, roughness: 0.42, metalness: 0.55, flatShading: true }),
+  leather: new THREE.MeshStandardMaterial({ color: PAL.leather, roughness: 0.9, flatShading: true }),
+  crest: new THREE.MeshStandardMaterial({ color: 0xb8452f, roughness: 0.85, flatShading: true })
+};
+
+function makeSoldier(hero) {
+  const s = new THREE.Group();
+  const add = (geo, mat, x, y, z, rx, ry, rz) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    if (rx) m.rotation.x = rx; if (ry) m.rotation.y = ry; if (rz) m.rotation.z = rz;
+    m.castShadow = true; m.receiveShadow = true;
+    s.add(m); return m;
+  };
+  add(G.leg, M.cloth, -0.14, 0.39, 0);
+  add(G.leg, M.cloth, 0.14, 0.39, 0);
+  add(G.boot, M.leather, -0.14, 0.08, 0.03);
+  add(G.boot, M.leather, 0.14, 0.08, 0.03);
+  add(G.torso, hero ? M.olive : M.oliveDark, 0, 1.1, 0);
+  add(G.belt, M.leather, 0, 0.8, 0);
+  add(G.belt, M.brass, 0, 0.8, 0).scale.set(0.34, 0.6, 1.02);
+  add(G.shoulder, M.olive, -0.33, 1.31, 0);
+  add(G.shoulder, M.olive, 0.33, 1.31, 0);
+  add(G.arm, M.oliveDark, -0.37, 1.05, 0.02, 0, 0, 0.08);
+  add(G.arm, M.oliveDark, 0.37, 1.05, 0.02, 0, 0, -0.08);
+  add(G.head, M.skin, 0, 1.6, 0);
+  const eyeGeo = new THREE.BoxGeometry(0.06, 0.05, 0.02);
+  const eyeMat = new THREE.MeshStandardMaterial({ color: 0x241a12, roughness: 0.9 });
+  add(eyeGeo, eyeMat, -0.07, 1.62, 0.145);
+  add(eyeGeo, eyeMat, 0.07, 1.62, 0.145);
+  add(new THREE.BoxGeometry(0.2, 0.02, 0.02), eyeMat, 0, 1.7, 0.145);
+  const helm = add(G.helm, M.steel, 0, 1.76, 0);
+  add(G.crest, hero ? M.brass : M.crest, 0, 1.9, 0);
+  /* spear in the right hand */
+  add(G.shaft, M.leather, 0.42, 1.05, 0.05);
+  add(G.tip, M.steel, 0.42, 2.2, 0.05);
+  /* shield on the left arm */
+  const sh = add(G.shield, M.brass, -0.46, 1.0, 0.1, Math.PI / 2, 0, 0);
+  sh.rotation.z = Math.PI / 2;
+  if (hero) {
+    const sash = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.1, 0.36), M.brass);
+    sash.position.set(0, 1.28, 0); sash.rotation.z = 0.35; sash.castShadow = true;
+    s.add(sash);
+  }
+  s.userData.helm = helm;
+  return s;
+}
+
+/* the hero: a real group so he can breathe and turn */
+const hero = makeSoldier(true);
+hero.position.set(0, 0, 1.1);
+scene.add(hero);
+
+/* ===== sizing ===== */
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+
+/* ===== the handle pill, projected over the hero's head ===== */
+const pill = document.getElementById('pill');
+const _head = new THREE.Vector3();
+function placePill() {
+  _head.set(hero.position.x, 2.32, hero.position.z).project(camera);
+  const x = (_head.x * 0.5 + 0.5) * innerWidth;
+  const y = (-_head.y * 0.5 + 0.5) * innerHeight;
+  pill.style.left = x + 'px';
+  pill.style.top = y + 'px';
+  pill.style.display = _head.z > 1 ? 'none' : 'block';
+}
+
+/* battle logic follows */
+/* ===== the enemy: the same soldier, in brick red, so it stays one world ===== */
+const EM = {
+  tunic: new THREE.MeshStandardMaterial({ color: 0x8d3b2c, roughness: 0.9, flatShading: true }),
+  cloth: new THREE.MeshStandardMaterial({ color: 0x33261f, roughness: 0.92, flatShading: true }),
+  crest: new THREE.MeshStandardMaterial({ color: 0x2a1a14, roughness: 0.9, flatShading: true }),
+  helm: new THREE.MeshStandardMaterial({ color: 0x6f5b3e, roughness: 0.55, metalness: 0.35, flatShading: true }),
+  brass: new THREE.MeshStandardMaterial({ color: 0x7a5a2e, roughness: 0.6, metalness: 0.35, flatShading: true })
+};
+function enemyMat(m) {
+  if (m === M.olive || m === M.oliveDark) return EM.tunic;
+  if (m === M.cloth) return EM.cloth;
+  if (m === M.crest) return EM.crest;
+  if (m === M.helm) return EM.helm;
+  if (m === M.brass) return EM.brass;
+  return m;
+}
+const ENEMY_CAP = 8;
+const _em = new THREE.Matrix4(), _eq = new THREE.Quaternion(), _ev = new THREE.Vector3(), _es = new THREE.Vector3(), _ee = new THREE.Euler();
+PARTS.forEach(part => {
+  _ee.set(part.r ? part.r[0] : 0, part.r ? part.r[1] : 0, part.r ? part.r[2] : 0);
+  _eq.setFromEuler(_ee);
+  part.matrix = new THREE.Matrix4().compose(
+    new THREE.Vector3(part.p[0], part.p[1], part.p[2]), _eq.clone(), new THREE.Vector3(1, 1, 1));
+});
+const enemyMeshes = PARTS.map(part => {
+  const mesh = new THREE.InstancedMesh(part.g, enemyMat(part.m), ENEMY_CAP);
+  mesh.castShadow = true; mesh.receiveShadow = true;
+  mesh.frustumCulled = false;
+  scene.add(mesh);
+  return { mesh, part };
+});
+const enemies = [];
+function writeEnemies() {
+  for (let slot = 0; slot < ENEMY_CAP; slot++) {
+    const e = enemies.find(x => x.slot === slot);
+    const scale = e ? (e.dead ? Math.max(0, 1 - e.deadT * 3) : 1) : 0;
+    _ee.set(0, e ? e.ry : 0, e && e.dead ? e.deadT * 1.4 : 0);
+    _eq.setFromEuler(_ee);
+    _em.compose(_ev.set(e ? e.x : 0, e ? e.y : 0, e ? e.z : 0), _eq, _es.set(scale, scale, scale));
+    for (const { mesh, part } of enemyMeshes) {
+      mesh.setMatrixAt(slot, part.matrix.clone().premultiply(_em));
+    }
+  }
+  enemyMeshes.forEach(({ mesh }) => { mesh.instanceMatrix.needsUpdate = true; });
+}
+
+/* ===== state ===== */
+const state = { phase: 'enter', handle: '', kills: 0, hearts: 4, elapsed: 0, spawnT: 1.2, hurtT: 0, strikeT: 0, shake: 0 };
+const RANKS = [[0, 'جندي'], [8, 'عريف'], [20, 'فارس'], [35, 'قائد سرية'], [55, 'قائد كتيبة'], [80, 'قائد الجيش']];
+const rankFor = n => { let r = RANKS[0][1]; for (const [min, name] of RANKS) if (n >= min) r = name; return r; };
+
+const elEnter = document.getElementById('enter');
+const elCard = document.getElementById('cardScreen');
+const elHud = document.getElementById('hud');
+const elHint = document.getElementById('tapHint');
+const elKills = document.getElementById('killNum');
+const elHearts = document.getElementById('hearts');
+const elFlash = document.getElementById('flash');
+hero.position.set(0, 0, 1.1);
+hero.rotation.y = Math.PI;
+function drawHearts() {
+  let h = '';
+  for (let i = 0; i < 4; i++) h += i < state.hearts ? '♥' : '<span class="off">♥</span>';
+  elHearts.innerHTML = h;
+}
+function spawnEnemy() {
+  const free = [];
+  for (let i = 0; i < ENEMY_CAP; i++) if (!enemies.find(e => e.slot === i)) free.push(i);
+  if (!free.length) return;
+  const slot = free[0];
+  enemies.push({
+    slot, x: (Math.random() - 0.5) * 11, y: 0, z: -12 - Math.random() * 2,
+    ry: 0, state: 'walk', windup: 0, dead: false, deadT: 0, sway: Math.random() * 6.28
+  });
+}
+function strike() {
+  if (state.phase !== 'battle' || state.strikeT > 0) return;
+  state.strikeT = 0.34;
+  let best = null;
+  for (const e of enemies) {
+    if (e.dead || e.state === 'dead') continue;
+    if (e.z > -3.2 && (!best || e.z > best.z)) best = e;
+  }
+  if (best) {
+    best.dead = true; best.deadT = 0;
+    state.kills++;
+    elKills.textContent = String(state.kills);
+  }
+}
+function hurt() {
+  state.hearts--;
+  state.hurtT = 0.35;
+  state.shake = 0.5;
+  elFlash.style.opacity = 0.9;
+  setTimeout(() => { elFlash.style.opacity = 0; }, 170);
+  drawHearts();
+  if (state.hearts <= 0) endBattle();
+}
+function startBattle() {
+  const h = document.getElementById('handle').value.trim().replace(/^@+/, '').replace(/\s+/g, ' ').slice(0, 24);
+  if (!h) { const i = document.getElementById('handle'); i.focus(); i.style.borderColor = '#c0453a'; setTimeout(() => i.style.borderColor = '', 900); return; }
+  state.handle = h;
+  pill.innerHTML = '<bdi>@' + h.replace(/</g, '&lt;') + '</bdi>';
+  pill.classList.remove('hidden');
+  elEnter.classList.add('hidden');
+  elCard.classList.add('hidden');
+  elHud.classList.remove('hidden');
+  elHint.classList.remove('hidden');
+  enemies.length = 0;
+  state.phase = 'battle';
+  state.kills = 0; state.hearts = 4; state.elapsed = 0; state.spawnT = 1.0;
+  state.hurtT = 0; state.strikeT = 0; state.shake = 0;
+  elKills.textContent = '0';
+  drawHearts();
+  camT = 0;
+}
+function endBattle() {
+  state.phase = 'card';
+  elHint.classList.add('hidden');
+  const card = makeCard();
+  document.getElementById('cardPreview').src = card.toDataURL('image/png');
+  document.getElementById('cardTitle').textContent = rankFor(state.kills) + ' · ' + state.kills + ' غازياً';
+  elCard.classList.remove('hidden');
+  elHud.classList.add('hidden');
+  pill.classList.add('hidden');
+}
+
+/* ===== the story card, same frame as the parade card ===== */
+const SITE = 'boydairy700-cmyk.github.io/army-parade/battle';
+function makeCard() {
+  const w = 1080, h = 1920;
+  const pr = renderer.getPixelRatio();
+  const oldAspect = camera.aspect;
+  renderer.setPixelRatio(1);
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  camera.position.set(0, 4.6, 14.5);
+  camera.lookAt(0, 1.0, -4.6);
+  renderer.render(scene, camera);
+
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  g.drawImage(renderer.domElement, 0, 0, w, h);
+
+  const shade = g.createLinearGradient(0, 1150, 0, h);
+  shade.addColorStop(0, 'rgba(18,12,5,0)');
+  shade.addColorStop(0.45, 'rgba(18,12,5,0.72)');
+  shade.addColorStop(1, 'rgba(12,8,3,0.96)');
+  g.fillStyle = shade; g.fillRect(0, 1100, w, h - 1100);
+
+  g.strokeStyle = '#d9b04a'; g.lineWidth = 10;
+  g.strokeRect(26, 26, w - 52, h - 52);
+  g.strokeStyle = 'rgba(255,232,160,0.55)'; g.lineWidth = 3;
+  g.strokeRect(48, 48, w - 96, h - 96);
+
+  const arabic = /[\u0600-\u06FF]/.test(state.handle);
+  g.direction = arabic ? 'rtl' : 'ltr';
+  g.textAlign = 'center';
+
+  const handle = '@' + state.handle;
+  g.font = '800 54px system-ui,"Noto Sans Arabic",Tahoma,sans-serif';
+  const tw = Math.min(w - 220, g.measureText(handle).width + 120);
+  const px = (w - tw) / 2, py = 96, ph = 104, r = ph / 2;
+  g.beginPath();
+  g.moveTo(px + r, py);
+  g.lineTo(px + tw - r, py);
+  g.quadraticCurveTo(px + tw, py, px + tw, py + r);
+  g.lineTo(px + tw, py + ph - r);
+  g.quadraticCurveTo(px + tw, py + ph, px + tw - r, py + ph);
+  g.lineTo(px + r, py + ph);
+  g.quadraticCurveTo(px, py + ph, px, py + ph - r);
+  g.lineTo(px, py + r);
+  g.quadraticCurveTo(px, py, px + r, py);
+  g.closePath();
+  g.fillStyle = 'rgba(22,15,6,0.82)'; g.fill();
+  g.strokeStyle = '#d9b04a'; g.lineWidth = 6; g.stroke();
+  g.fillStyle = '#ffe9a8';
+  g.textBaseline = 'middle';
+  g.fillText(handle, w / 2, py + ph / 2 + 2, w - 200);
+  g.textBaseline = 'alphabetic';
+
+  g.fillStyle = '#ffd979';
+  g.font = '800 64px system-ui,"Noto Sans Arabic",Tahoma,sans-serif';
+  g.fillText(rankFor(state.kills), w / 2, 1440);
+
+  g.fillStyle = '#ffffff';
+  g.font = '900 210px system-ui,"Noto Sans Arabic",Tahoma,sans-serif';
+  g.fillText(String(state.kills), w / 2, 1640);
+
+  g.fillStyle = '#ffe9a8';
+  g.font = '700 44px system-ui,"Noto Sans Arabic",Tahoma,sans-serif';
+  g.fillText('غازياً أسقطته وحده', w / 2, 1712);
+
+  g.fillStyle = 'rgba(255,233,168,0.75)';
+  g.font = '700 32px system-ui,"Noto Sans Arabic",Tahoma,sans-serif';
+  g.fillText('صمد ' + Math.round(state.elapsed) + ' ثانية · ' + SITE, w / 2, 1806);
+
+  renderer.setPixelRatio(pr);
+  resize();
+  camera.aspect = oldAspect;
+  camera.updateProjectionMatrix();
+  return c;
+}
+
+/* ===== controls ===== */
+document.getElementById('startBtn').addEventListener('click', startBattle);
+document.getElementById('handle').addEventListener('keydown', e => { if (e.key === 'Enter') startBattle(); });
+addEventListener('pointerdown', e => {
+  if (e.target && e.target.closest && e.target.closest('button')) return;
+  if (state.phase === 'battle') { if (e.cancelable) e.preventDefault(); strike(); }
+}, { passive: false });
+document.getElementById('saveBtn').addEventListener('click', () => {
+  const src = document.getElementById('cardPreview').src;
+  const a = document.createElement('a');
+  a.href = src; a.download = 'my-battle.png';
+  document.body.appendChild(a); a.click(); a.remove();
+});
+document.getElementById('shareBtn').addEventListener('click', () => {
+  const src = document.getElementById('cardPreview').src;
+  fetch(src).then(r => r.blob()).then(b => {
+    const f = new File([b], 'my-battle.png', { type: 'image/png' });
+    const text = '@' + state.handle + ' · ' + rankFor(state.kills) + ' · أسقط ' + state.kills + ' غازياً وحده — ' + SITE;
+    if (navigator.canShare && navigator.canShare({ files: [f] })) navigator.share({ files: [f], text }).catch(() => {});
+    else if (navigator.share) navigator.share({ text }).catch(() => {});
+    else document.getElementById('saveBtn').click();
+  });
+});
+document.getElementById('againBtn').addEventListener('click', startBattle);
+
+/* ===== loop ===== */
+let camT = 0, last = performance.now();
+const clock = new THREE.Clock();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
+  last = now;
+  const t = clock.getElapsedTime();
+
+  if (state.phase === 'battle') {
+    state.elapsed += dt;
+    state.strikeT = Math.max(0, state.strikeT - dt);
+    state.hurtT = Math.max(0, state.hurtT - dt);
+    state.spawnT -= dt;
+    const maxAlive = 2 + Math.min(2, Math.floor(state.elapsed / 18));
+    const alive = enemies.filter(e => !e.dead).length;
+    if (state.spawnT <= 0 && alive < maxAlive) {
+      spawnEnemy();
+      state.spawnT = Math.max(0.55, 1.6 - state.elapsed * 0.014);
+    }
+    const speed = 2.4 + state.elapsed * 0.014;
+    for (const e of enemies) {
+      if (e.dead) { e.deadT += dt; continue; }
+      if (e.state === 'walk') {
+        e.z += speed * dt;
+        e.x += (0 - e.x) * dt * 0.3;
+        e.y = Math.abs(Math.sin((state.elapsed + e.sway) * 7)) * 0.05;
+        if (e.z >= -0.1) { e.state = 'windup'; e.windup = 0.55; }
+      } else if (e.state === 'windup') {
+        e.windup -= dt;
+        e.y = 0.06 + Math.sin(t * 22) * 0.03;
+        if (e.windup <= 0) { e.state = 'walk'; e.z = -6.5; hurt(); }
+      }
+    }
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      if (enemies[i].dead && enemies[i].deadT > 0.4) enemies.splice(i, 1);
+    }
+    writeEnemies();
+  }
+
+  /* hero: lunge on strike, flinch when hit */
+  const lunge = state.strikeT > 0 ? Math.sin((0.34 - state.strikeT) / 0.34 * Math.PI) * 0.4 : 0;
+  hero.position.z = 1.1 - lunge;
+  hero.rotation.y = Math.PI + Math.sin(t * 0.4) * 0.05;
+  hero.rotation.x = state.hurtT > 0 ? -0.16 : 0;
+
+  /* camera */
+  camT += dt;
+  const settle = Math.min(1, camT / 2.2);
+  const ease = 1 - Math.pow(1 - settle, 3);
+  state.shake = Math.max(0, state.shake - dt * 2.2);
+  camera.position.x = Math.sin(t * 0.22) * 0.4 + (Math.random() - 0.5) * state.shake * 0.3;
+  camera.position.y = 3.5 - 0.35 * ease + (Math.random() - 0.5) * state.shake * 0.25;
+  camera.position.z = 9.6 - 1.2 * ease;
+  camera.lookAt(0, 1.3, -2.6);
+
+  placePill();
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+writeEnemies();
+requestAnimationFrame(frame);
+addEventListener('error', () => { document.getElementById('err').classList.remove('hidden'); });
+</script>
+</body>
+</html>
