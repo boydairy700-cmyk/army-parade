@@ -402,8 +402,9 @@ function hurt() {
   if (state.hearts <= 0) endBattle();
 }
 function startBattle() {
-  const h = document.getElementById('handle').value.trim().replace(/^@+/, '').replace(/\s+/g, ' ').slice(0, 24);
-  if (!h) { const i = document.getElementById('handle'); i.focus(); i.style.borderColor = '#c0453a'; setTimeout(() => i.style.borderColor = '', 900); return; }
+  let h = document.getElementById('handle').value.trim().replace(/^@+/, '').replace(/\s+/g, ' ').slice(0, 24);
+  /* the button always does something: no dead tap on an empty field */
+  if (!h) { h = 'soldier.' + Math.floor(1000 + Math.random() * 9000); document.getElementById('handle').value = h; }
   state.handle = h;
   pill.innerHTML = '<bdi>@' + h.replace(/</g, '&lt;') + '</bdi>';
   pill.classList.remove('hidden');
